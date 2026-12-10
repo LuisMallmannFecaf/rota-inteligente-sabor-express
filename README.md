@@ -28,12 +28,12 @@ A **Sabor Express** atua na região central da cidade e enfrenta severos gargalo
 
 A arquitetura da solução divide o problema complexo de roteamento de veículos (_Vehicle Routing Problem - VRP_) em duas etapas complementares, inspiradas em referências reais da indústria logística:
 
-1. **Clusterização de Demanda (`K-Means`):** Inspirado nas estratégias de análise de território e agrupamento descritas nos estudos da **Kardinal.ai** e em abordagens híbridas de _Clustering + Otimização_, os pedidos ativos são agrupados geograficamente em $k$ clusters (onde $k$ corresponde ao número de entregadores disponíveis). Isso garante que cada entregador atenda uma micro-região coesa.
+1. **Clusterização de Demanda (`K-Means`):** Inspirado nas estratégias de análise de território e agrupamento descritas nos estudos da **Kardinal.ai** e em abordagens híbridas de _Clustering + Otimização_, os pedidos ativos são agrupados geograficamente em $k$ clusters (onde $k = 3$ corresponde ao número de entregadores disponíveis). Isso garante que cada entregador atenda uma micro-região coesa.
 2. **Roteamento Heurístico Intra-Cluster (`A*` + Vizinho Mais Próximo):** Assim como o sistema **ORION da UPS** utiliza heurísticas sobre grafos viários para evitar trechos congestionados e conversões ineficientes, cada entregador parte da sede (`N0`), visita sequencialmente os pedidos da sua zona pelo menor custo ponderado calculado via **A\*** e retorna à base.
 
 ### Modelagem Matemática do Grafo
 
-- **Grafo:** $G = (V, E)$, com $\vert{}V\vert{} = 15$ nós (1 sede + 14 pontos/interseções) e arestas direcionadas que respeitam vias de mão única (ex.: trecho `N1 -> N6` com penalidade distinta de `N6 -> N1`).
+- **Grafo:** $G = (V, E)$, com $\vert{}V\vert{} = 15$ nós (`N0` sede + 14 pontos/interseções) e arestas direcionadas que respeitam vias de mão única (ex.: trecho `N1 -> N6` com penalidade de pico `2.0`, distinta de `N6 -> N1` com fator `1.2`).
 - **Peso das Arestas:**
   $$w(u, v) = d(u, v) \times \alpha_{\text{pico}}$$
   Onde $d(u, v)$ é a distância em quilômetros e $\alpha_{\text{pico}} \ge 1.0$ representa o fator de congestionamento da via no horário de pico.
@@ -45,9 +45,15 @@ A arquitetura da solução divide o problema complexo de roteamento de veículos
 
 ## 🗺️ 3. Diagrama do Grafo e Agrupamento
 
-O diagrama abaixo é gerado automaticamente pela execução do código (`src/main.py`) e ilustra a topologia da região central, a sede da **Sabor Express (`N0`)**, os pedidos ativos divididos em **3 zonas pelo K-Means** e seus respectivos centroides:
+O diagrama abaixo é gerado automaticamente pela execução do código (`src/main.py`) e ilustra a topologia da região central, a sede da **Sabor Express (`N0`)**, os 9 pedidos ativos divididos em **3 zonas pelo K-Means** (`Inércia: 25.01`) e seus respectivos centroides:
 
 ![Grafo Urbano e Zonas K-Means](docs/grafo_clusters_kmeans.png)
+
+### Zonas Geradas pelo K-Means ($k = 3$)
+
+- **Zona 1 (Entregador 1):** `['N7', 'N8', 'N9', 'N14']` — Setor Leste/Sudeste
+- **Zona 2 (Entregador 2):** `['N11', 'N12']` — Setor Sudoeste
+- **Zona 3 (Entregador 3):** `['N2', 'N3', 'N4']` — Setor Norte/Noroeste
 
 ---
 
@@ -64,20 +70,34 @@ O diagrama abaixo é gerado automaticamente pela execução do código (`src/mai
 
 ## 📊 5. Análise de Resultados e Comparação
 
-Os experimentos foram executados simulando **9 pedidos simultâneos** em horário de pico atendidos por **3 entregadores**:
+Os experimentos foram executados simulando **9 pedidos simultâneos** (`P01` a `P09`) em horário de pico atendidos por **3 entregadores**:
 
 ![Comparação de Desempenho entre Algoritmos](docs/comparacao_algoritmos.png)
 
+### Tabela Comparativa Final (Todas as Zonas — Horário de Pico)
+
+| Algoritmo              | Distância Total (km) | Custo Ponderado (Pico) | Tempo Acumulado Frota (min) | Custo Combustível (R$) | Nós Expandidos | Tempo Execução (ms) |
+| :--------------------- | :------------------: | :--------------------: | :-------------------------: | :--------------------: | :------------: | :-----------------: |
+| **A\* (Heurístico)**   |     **37,40 km**     |       **51,96**        |        **103,9 min**        |      **R$ 6,52**       |     **36**     |      0,1495 ms      |
+| **BFS (Largura)**      |       38,20 km       |         53,55          |          107,1 min          |        R$ 6,66         |       64       |      0,0809 ms      |
+| **DFS (Profundidade)** |       49,90 km       |         69,18          |          138,4 min          |        R$ 8,70         |       68       |      0,1347 ms      |
+
+### Rotas Detalhadas Obtidas com `A*`
+
+- **Zona 1 (Entregador 1):** `N0 -> N13 -> N9 -> N8 -> N14 -> N7 -> N14 -> N6 -> N1 -> N0` (`14,7 km` | Custo Pico: `20,78` | `16` nós expandidos)
+- **Zona 2 (Entregador 2):** `N0 -> N5 -> N12 -> N11 -> N10 -> N0` (`11,1 km` | Custo Pico: `14,39` | `10` nós expandidos)
+- **Zona 3 (Entregador 3):** `N0 -> N5 -> N4 -> N3 -> N2 -> N1 -> N0` (`11,6 km` | Custo Pico: `16,79` | `10` nós expandidos)
+
 ### Principais Conclusões da Análise
 
-- **Eficiência de Rota (`A*` vs. `BFS` e `DFS`):** O **A\*** obteve o menor **custo ponderado no pico**, pois desvia automaticamente de vias com alto `peak_factor` (como o gargalo `N1 -> N6` de fator `2.0`). O **BFS** escolhe caminhos com menos cruzamentos mesmo que passem por avenidas engarrafadas, enquanto o **DFS** produz desvios extensos por não avaliar custos.
-- **Impacto do `K-Means`:** Comparado ao cenário sem agrupamento (um único fluxo sequencial cruzando toda a região central), a combinação **K-Means + A\*** reduz significativamente a quilometragem total percorrida, o gasto com combustível e o tempo médio de espera do cliente.
-- **Esforço Computacional:** Em um grafo urbano de 15 nós, os tempos de execução ficam abaixo de 1 milissegundo para todos os algoritmos; contudo, a heurística do **A\*** reduz a expansão desnecessária de vértices, fator decisivo para escalar a solução para mapas municipais inteiros.
+- **Eficiência de Rota (`A*` vs. `BFS` e `DFS`):** O **A\*** obteve o menor custo ponderado no pico (`51,96`), reduzindo em **24,9%** o custo operacional de rota e em **25,1%** o gasto com combustível em comparação ao **DFS** (`69,18`), além de superar o **BFS** (`53,55`) ao desviar de vias congestionadas que possuem poucos cruzamentos.
+- **Redução do Espaço de Busca:** O **A\*** expandiu apenas **36 nós** no total — uma redução de **43,8%** frente ao **BFS** (`64` nós) e **47,1%** frente ao **DFS** (`68` nós), mantendo execução em fração de milissegundo (`0,1495 ms`).
+- **Impacto do `K-Means` no Tempo de Entrega (SLA):** Embora o retorno individual de 3 entregadores à sede (`N0`) adicione trechos de volta em relação a um percurso único contínuo, o agrupamento permite o **atendimento paralelo** das 3 zonas. Na prática, o ciclo máximo de um entregador cai para **~41,6 minutos** (Zona 1), garantindo que alimentos frescos cheguem muito mais rápido aos clientes no horário de pico.
 
 ### Limitações Encontradas e Sugestões de Melhoria
 
 1. **Número fixo de clusters ($k$):** O K-Means exige definir previamente a quantidade de entregadores. _Melhoria:_ Implementar o **Método do Cotovelo (Elbow Method)** ou **DBSCAN** para ajustar zonas dinamicamente conforme o volume de pedidos e lidar com entregas isoladas (_outliers_).
-2. **Capacidade da bag térmica:** O agrupamento atual considera apenas proximidade geográfica, podendo gerar clusters com muitos pedidos para um único entregador. _Melhoria:_ Adotar **K-Means com restrição de capacidade** ou Programação Linear Inteira Mista (**MILP**).
+2. **Capacidade da bag térmica:** O agrupamento atual considera apenas proximidade geográfica (resultando em 4 pedidos na Zona 1 contra 2 na Zona 2). _Melhoria:_ Adotar **K-Means com restrição de capacidade** ou Programação Linear Inteira Mista (**MILP**).
 3. **Pesos estáticos por turno:** Os fatores de pico são pré-configurados no CSV. _Melhoria:_ Integrar APIs de tráfego em tempo real e técnicas de **Aprendizado por Reforço (RL)** para atualizar os pesos das arestas continuamente.
 
 ---
@@ -92,6 +112,6 @@ Os experimentos foram executados simulando **9 pedidos simultâneos** em horári
 
 1. Clone este repositório:
    ```bash
-   git clone [https://github.com/seu-usuario/rota-inteligente-sabor-express.git](https://github.com/seu-usuario/rota-inteligente-sabor-express.git)
+   git clone [https://github.com/LuisMallmannFecaf/rota-inteligente-sabor-express.git](https://github.com/LuisMallmannFecaf/rota-inteligente-sabor-express.git)
    cd rota-inteligente-sabor-express
    ```
