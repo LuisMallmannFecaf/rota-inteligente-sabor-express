@@ -1,0 +1,16 @@
+node_id,name,x,y,type
+N0,Sabor Express (Sede),5.0,5.0,depot
+N1,Praca Central,5.2,6.5,intersection
+N2,Av. Brasil Norte,5.0,8.2,delivery
+N3,Bairro Jardim,2.5,8.5,delivery
+N4,Vila Nova,1.8,6.2,delivery
+N5,Centro Historico,3.4,5.4,delivery
+N6,Setor Comercial,6.8,6.2,delivery
+N7,Parque das Aguas,8.5,7.8,delivery
+N8,Bairro Industrial,8.8,5.1,delivery
+N9,Jardim Europa,7.6,2.8,delivery
+N10,Av. Sul,5.1,2.5,delivery
+N11,Bairro Universitario,2.6,2.2,delivery
+N12,Alto da Boa Vista,1.5,3.8,delivery
+N13,Terminal Rodoviario,6.4,4.2,delivery
+N14,Boulevard Leste,8.2,6.4,delivery
