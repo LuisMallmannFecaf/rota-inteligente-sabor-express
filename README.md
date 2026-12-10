@@ -76,31 +76,28 @@ Os experimentos foram executados simulando **9 pedidos simultâneos** (`P01` a `
 
 ### Tabela Comparativa Final (Todas as Zonas — Horário de Pico)
 
-| Algoritmo              | Distância Total (km) | Custo Ponderado (Pico) | Tempo Acumulado Frota (min) | Custo Combustível (R$) | Nós Expandidos | Tempo Execução (ms) |
-| :--------------------- | :------------------: | :--------------------: | :-------------------------: | :--------------------: | :------------: | :-----------------: |
-| **A\* (Heurístico)**   |     **37,40 km**     |       **51,96**        |        **103,9 min**        |      **R$ 6,52**       |     **36**     |      0,1495 ms      |
-| **BFS (Largura)**      |       38,20 km       |         53,55          |          107,1 min          |        R$ 6,66         |       64       |      0,0809 ms      |
-| **DFS (Profundidade)** |       49,90 km       |         69,18          |          138,4 min          |        R$ 8,70         |       68       |      0,1347 ms      |
+| Algoritmo | Distância Total (km) | Custo Ponderado (Pico) | Tempo Acumulado Frota (min) | Custo Combustível (R$) | Nós Expandidos | Tempo Execução (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **A\* (Heurístico)** | **37,40 km** | **51,96** | **103,9 min** | **R$ 6,52** | **36** | 0,1495 ms |
+| **BFS (Largura)** | 38,20 km | 53,55 | 107,1 min | R$ 6,66 | 64 | **0,0809 ms** |
+| **DFS (Profundidade)** | 49,90 km | 69,18 | 138,4 min | R$ 8,70 | 68 | 0,1347 ms |
 
 ### Rotas Detalhadas Obtidas com `A*`
+* **Zona 1 (Entregador 1):** `N0 -> N13 -> N9 -> N8 -> N14 -> N7 -> N14 -> N6 -> N1 -> N0` (`14,7 km` | Custo Pico: `20,78` | `16` nós expandidos)
+* **Zona 2 (Entregador 2):** `N0 -> N5 -> N12 -> N11 -> N10 -> N0` (`11,1 km` | Custo Pico: `14,39` | `10` nós expandidos)
+* **Zona 3 (Entregador 3):** `N0 -> N5 -> N4 -> N3 -> N2 -> N1 -> N0` (`11,6 km` | Custo Pico: `16,79` | `10` nós expandidos)
 
-- **Zona 1 (Entregador 1):** `N0 -> N13 -> N9 -> N8 -> N14 -> N7 -> N14 -> N6 -> N1 -> N0` (`14,7 km` | Custo Pico: `20,78` | `16` nós expandidos)
-- **Zona 2 (Entregador 2):** `N0 -> N5 -> N12 -> N11 -> N10 -> N0` (`11,1 km` | Custo Pico: `14,39` | `10` nós expandidos)
-- **Zona 3 (Entregador 3):** `N0 -> N5 -> N4 -> N3 -> N2 -> N1 -> N0` (`11,6 km` | Custo Pico: `16,79` | `10` nós expandidos)
-
-### Principais Conclusões da Análise
-
-- **Eficiência de Rota (`A*` vs. `BFS` e `DFS`):** O **A\*** obteve o menor custo ponderado no pico (`51,96`), reduzindo em **24,9%** o custo operacional de rota e em **25,1%** o gasto com combustível em comparação ao **DFS** (`69,18`), além de superar o **BFS** (`53,55`) ao desviar de vias congestionadas que possuem poucos cruzamentos.
-- **Redução do Espaço de Busca:** O **A\*** expandiu apenas **36 nós** no total — uma redução de **43,8%** frente ao **BFS** (`64` nós) e **47,1%** frente ao **DFS** (`68` nós), mantendo execução em fração de milissegundo (`0,1495 ms`).
-- **Impacto do `K-Means` no Tempo de Entrega (SLA):** Embora o retorno individual de 3 entregadores à sede (`N0`) adicione trechos de volta em relação a um percurso único contínuo, o agrupamento permite o **atendimento paralelo** das 3 zonas. Na prática, o ciclo máximo de um entregador cai para **~41,6 minutos** (Zona 1), garantindo que alimentos frescos cheguem muito mais rápido aos clientes no horário de pico.
+### Análise de Eficiência Operacional e Computacional
+* **Qualidade de Rota (`A*` vs. `BFS` e `DFS`):** O **A\*** atingiu o menor custo ponderado no pico (`51,96`), economizando **24,9%** em custo operacional e **25,1%** em combustível frente ao **DFS** (`69,18`), além de superar o **BFS** (`53,55`). Enquanto o **BFS** prioriza caminhos com menor número de esquinas mesmo quando atravessam vias engarrafadas (como ocorreu na Zona 1 via `N2`), o **A\*** pondera distância e fator de pico para encontrar o trajeto realmente mais rápido.
+* **Eficiência de Busca (`Nós Expandidos` vs. `Tempo de Execução`):**
+  * **Poda do espaço de busca:** Graças à heurística euclidiana admissível $h(n)$, o **A\*** expandiu apenas **36 nós** no total — uma redução de **43,8%** em relação ao **BFS** (`64` nós) e de **47,1%** frente ao **DFS** (`68` nós).
+  * **Trade-off de tempo em grafos pequenos:** Embora tenha visitado quase metade dos vértices, o **A\*** registrou `0,1495 ms` contra `0,0809 ms` do **BFS**. Isso ocorre porque, em um grafo reduzido de 15 nós, o custo fixo de manter uma fila de prioridade (`heapq`) e calcular distâncias euclidianas ($O(\log V)$ por inserção) supera o custo de uma fila FIFO simples ($O(1)$) do **BFS**. Em malhas urbanas reais com milhares de vértices, porém, a economia de **43,8% na expansão de nós** torna o **A\*** drasticamente mais rápido e escalável.
+* **Impacto do `K-Means` no SLA de Entrega:** A segmentação em 3 zonas permite que os entregadores atuem em paralelo. Assim, o tempo máximo de ciclo de um entregador cai para **~41,6 minutos** (Zona 1), evitando atrasos acumulados e preservando a qualidade térmica dos alimentos.
 
 ### Limitações Encontradas e Sugestões de Melhoria
-
-1. **Número fixo de clusters ($k$):** O K-Means exige definir previamente a quantidade de entregadores. _Melhoria:_ Implementar o **Método do Cotovelo (Elbow Method)** ou **DBSCAN** para ajustar zonas dinamicamente conforme o volume de pedidos e lidar com entregas isoladas (_outliers_).
-2. **Capacidade da bag térmica:** O agrupamento atual considera apenas proximidade geográfica (resultando em 4 pedidos na Zona 1 contra 2 na Zona 2). _Melhoria:_ Adotar **K-Means com restrição de capacidade** ou Programação Linear Inteira Mista (**MILP**).
-3. **Pesos estáticos por turno:** Os fatores de pico são pré-configurados no CSV. _Melhoria:_ Integrar APIs de tráfego em tempo real e técnicas de **Aprendizado por Reforço (RL)** para atualizar os pesos das arestas continuamente.
-
----
+1. **Número fixo de clusters ($k$):** O K-Means exige definir previamente a quantidade de entregadores. *Melhoria:* Implementar o **Método do Cotovelo (Elbow Method)** ou **DBSCAN** para ajustar zonas dinamicamente conforme o volume de pedidos e lidar com entregas isoladas (*outliers*).
+2. **Capacidade da bag térmica:** O agrupamento atual considera apenas proximidade geográfica (resultando em 4 pedidos na Zona 1 contra 2 na Zona 2). *Melhoria:* Adotar **K-Means com restrição de capacidade** ou Programação Linear Inteira Mista (**MILP**).
+3. **Pesos estáticos por turno:** Os fatores de pico são pré-configurados no CSV. *Melhoria:* Integrar APIs de tráfego em tempo real e técnicas de **Aprendizado por Reforço (RL)** para atualizar os pesos das arestas continuamente.
 
 ## 🚀 6. Como Executar o Projeto
 
